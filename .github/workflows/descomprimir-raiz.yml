@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: descomprimir-raiz-${{ github.ref }}
+  group: descomprimir-raiz-main
   cancel-in-progress: false
 
 jobs:
@@ -19,10 +19,14 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Descargar repositorio
-        uses: actions/checkout@v4
+      - name: Descargar repositorio actualizado
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
+
+      - name: Sincronizar con GitHub
+        run: |
+          git pull --rebase origin main
 
       - name: Descomprimir ZIP directamente en raíz
         run: |
@@ -32,14 +36,12 @@ jobs:
             echo "Descomprimiendo: $archivo"
 
             carpeta=$(mktemp -d)
-
             unzip -o "$archivo" -d "$carpeta"
 
             entradas=$(find "$carpeta" -mindepth 1 -maxdepth 1 | wc -l)
             directorios=$(find "$carpeta" -mindepth 1 -maxdepth 1 -type d | wc -l)
 
             if [ "$entradas" -eq 1 ] && [ "$directorios" -eq 1 ]; then
-              echo "Eliminando carpeta envolvente..."
               carpeta_interna=$(find "$carpeta" -mindepth 1 -maxdepth 1 -type d)
               cp -a "$carpeta_interna"/. .
             else
@@ -49,7 +51,7 @@ jobs:
             rm -rf "$carpeta"
           done
 
-      - name: Guardar cambios en GitHub
+      - name: Guardar archivos descomprimidos
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -58,10 +60,7 @@ jobs:
 
           if ! git diff --cached --quiet; then
             git commit -m "Descomprimir ZIP directamente en raíz"
-
-            git pull --rebase origin "$GITHUB_REF_NAME"
-
-            git push origin "HEAD:$GITHUB_REF_NAME"
+            git push origin main
           else
             echo "No hay cambios para guardar."
           fi
