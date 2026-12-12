@@ -1,5 +1,5 @@
 
-name: Descomprimir ZIP de la carpeta principal
+name: Descomprimir ZIP en la raíz
 
 on:
   push:
@@ -18,16 +18,23 @@ jobs:
       - name: Descargar repositorio
         uses: actions/checkout@v4
 
-      - name: Descomprimir archivos ZIP de la raíz
+      - name: Descomprimir ZIP directamente en raíz
         run: |
           shopt -s nullglob
 
           for archivo in *.zip; do
             echo "Descomprimiendo: $archivo"
-            unzip -o "$archivo" -d .
+
+            carpeta=$(mktemp -d)
+
+            unzip -o "$archivo" -d "$carpeta"
+
+            cp -a "$carpeta"/. .
+
+            rm -rf "$carpeta"
           done
 
-      - name: Guardar archivos en GitHub
+      - name: Guardar cambios
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -35,8 +42,6 @@ jobs:
           git add -A
 
           if ! git diff --cached --quiet; then
-            git commit -m "Descomprimir archivos ZIP de la carpeta principal"
+            git commit -m "Extraer ZIP directamente en raíz"
             git push
-          else
-            echo "No hay cambios para guardar."
           fi
